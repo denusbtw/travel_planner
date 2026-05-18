@@ -11,8 +11,13 @@ from .serializers import (
     TravelProjectDetailSerializer,
     ProjectPlaceReadSerializer, ProjectPlaceCreateSerializer, ProjectPlaceUpdateSerializer,
 )
-from .services import delete_project, create_project, update_project_place
-from .exceptions import ProjectCannotBeDeletedError
+from .services import delete_project, create_project, update_project_place, add_place_to_project
+from .exceptions import (
+    ProjectCannotBeDeletedError,
+    PlaceNotFoundInExternalAPIError,
+    ProjectPlacesLimitExceededError,
+    DuplicateProjectPlaceError
+)
 
 
 class TravelProjectListCreateAPIView(generics.ListCreateAPIView):
@@ -60,6 +65,25 @@ class ProjectPlaceListCreateAPIView(generics.ListCreateAPIView):
         if self.request.method == "POST":
             return ProjectPlaceCreateSerializer
         return ProjectPlaceReadSerializer
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        try:
+            place = add_place_to_project(
+                project_id=self.kwargs["project_id"],
+                data=serializer.validated_data,
+            )
+        except (
+                PlaceNotFoundInExternalAPIError,
+                ProjectPlacesLimitExceededError,
+                DuplicateProjectPlaceError,
+        ) as error:
+            raise ValidationError({"detail": str(error)})
+
+        response_serializer = ProjectPlaceReadSerializer(place)
+        return Response(response_serializer.data, status=status.HTTP_201_CREATED)
 
 
 class ProjectPlaceDetailAPIView(generics.RetrieveUpdateAPIView):

@@ -4,3 +4,15 @@ class ProjectError(Exception):
 
 class ProjectCannotBeDeletedError(ProjectError):
     pass
+
+
+class ProjectPlacesLimitExceededError(Exception):
+    pass
+
+
+class DuplicateProjectPlaceError(Exception):
+    pass
+
+
+class PlaceNotFoundInExternalAPIError(Exception):
+    pass

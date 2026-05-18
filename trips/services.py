@@ -1,7 +1,18 @@
+import requests
 from django.db import transaction
+from django.shortcuts import get_object_or_404
 
-from trips.exceptions import ProjectCannotBeDeletedError
+from trips.exceptions import (
+    ProjectCannotBeDeletedError,
+    ProjectPlacesLimitExceededError,
+    DuplicateProjectPlaceError,
+    PlaceNotFoundInExternalAPIError
+)
 from trips.models import TravelProject, ProjectPlace
+
+
+MAX_PLACES_PER_PROJECT = 10
+ARTIC_BASE_URL = "https://api.artic.edu/api/v1"
 
 
 @transaction.atomic
@@ -43,3 +54,57 @@ def update_project_completion_status(project: TravelProject):
 
     project.is_completed = all_places_visited
     project.save(update_fields=["is_completed", "updated_at"])
+
+
+@transaction.atomic
+def add_place_to_project(project_id: int, data: dict) -> ProjectPlace:
+    project = get_object_or_404(TravelProject, id=project_id)
+
+    if project.places.count() >= MAX_PLACES_PER_PROJECT:
+        raise ProjectPlacesLimitExceededError(
+            "Project cannot contain more than 10 places."
+        )
+
+    external_id = data["external_id"]
+
+    place_exists_within_project = project.places.filter(external_id=external_id).exists()
+    if place_exists_within_project:
+        raise DuplicateProjectPlaceError(
+            "This place is already added to the project."
+        )
+
+    external_place = fetch_place_by_external_id(external_id)
+
+    if external_place is None:
+        raise PlaceNotFoundInExternalAPIError(
+            f"Place with external_id={external_id} was not found."
+        )
+
+    return ProjectPlace.objects.create(
+        project=project,
+        external_id=external_place["external_id"],
+        title=external_place["title"],
+        notes=data.get("notes", ""),
+    )
+
+
+def fetch_place_by_external_id(external_id: int):
+    response = requests.get(
+        f"{ARTIC_BASE_URL}/places/{external_id}",
+        params={"fields": "id,title"},
+        timeout=10,
+    )
+
+    if response.status_code == 404:
+        return None
+
+    response.raise_for_status()
+
+    data = response.json().get("data")
+    if not data:
+        return None
+
+    return {
+        "external_id": data["id"],
+        "title": data.get("title") or "Untitled",
+    }

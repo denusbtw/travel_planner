@@ -74,7 +74,7 @@ class ProjectPlaceCreateSerializer(serializers.Serializer):
 class ProjectPlaceReadSerializer(serializers.ModelSerializer):
     class Meta:
         model = ProjectPlace
-        fields = ("external_id", "title", "notes", "is_visited", "created_at", "updated_at")
+        fields = ("id", "external_id", "title", "notes", "is_visited", "created_at", "updated_at")
 
 
 class ProjectPlaceUpdateSerializer(serializers.ModelSerializer):
