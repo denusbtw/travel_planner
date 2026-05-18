@@ -2,9 +2,13 @@ from django.db.models import Count
 from rest_framework import generics, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
-from django_filters.rest_framework import DjangoFilterBackend
-from rest_framework import filters
 
+from .exceptions import (
+    ProjectCannotBeDeletedError,
+    PlaceNotFoundInExternalAPIError,
+    ProjectPlacesLimitExceededError,
+    DuplicateProjectPlaceError
+)
 from .models import TravelProject, ProjectPlace
 from .serializers import (
     TravelProjectCreateSerializer,
@@ -14,12 +18,6 @@ from .serializers import (
     ProjectPlaceReadSerializer, ProjectPlaceCreateSerializer, ProjectPlaceUpdateSerializer,
 )
 from .services import delete_project, create_project, update_project_place, add_place_to_project
-from .exceptions import (
-    ProjectCannotBeDeletedError,
-    PlaceNotFoundInExternalAPIError,
-    ProjectPlacesLimitExceededError,
-    DuplicateProjectPlaceError
-)
 
 
 class TravelProjectListCreateAPIView(generics.ListCreateAPIView):
