@@ -51,10 +51,32 @@ class TravelProjectDetailSerializer(serializers.ModelSerializer):
         )
 
 
+class ProjectPlaceCreateSerializer(serializers.Serializer):
+    external_id = serializers.IntegerField()
+
+
 class TravelProjectCreateSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=255)
     description = serializers.CharField(required=False, allow_blank=True)
     start_date = serializers.DateField(required=False, allow_null=True)
+    places = serializers.ListField(
+        child=serializers.IntegerField(),
+        required=False,
+        default=list,
+    )
+
+    def validate_places(self, places):
+        if len(places) > 10:
+            raise serializers.ValidationError(
+                "Project cannot contain more than 10 places."
+            )
+
+        if len(places) != len(set(places)):
+            raise serializers.ValidationError(
+                "Duplicate places are not allowed."
+            )
+
+        return places
 
 
 class TravelProjectUpdateSerializer(serializers.ModelSerializer):
@@ -65,10 +87,6 @@ class TravelProjectUpdateSerializer(serializers.ModelSerializer):
             "description",
             "start_date",
         )
-
-
-class ProjectPlaceCreateSerializer(serializers.Serializer):
-    external_id = serializers.IntegerField()
 
 
 class ProjectPlaceReadSerializer(serializers.ModelSerializer):

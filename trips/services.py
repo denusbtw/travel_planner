@@ -16,8 +16,36 @@ ARTIC_BASE_URL = "https://api.artic.edu/api/v1"
 
 
 @transaction.atomic
-def create_project(data: dict):
-    return TravelProject.objects.create(**data)
+def create_project(data: dict) -> TravelProject:
+    external_ids = data.pop("places", [])
+
+    external_places_by_id = fetch_places_by_external_ids(external_ids)
+
+    missing_ids = [
+        external_id
+        for external_id in external_ids
+        if external_id not in external_places_by_id
+    ]
+
+    if missing_ids:
+        raise PlaceNotFoundInExternalAPIError(
+            f"Places with external_ids={missing_ids} were not found."
+        )
+
+    project = TravelProject.objects.create(**data)
+
+    project_places = [
+        ProjectPlace(
+            project=project,
+            external_id=external_id,
+            title=external_places_by_id[external_id]["title"],
+        )
+        for external_id in external_ids
+    ]
+
+    ProjectPlace.objects.bulk_create(project_places)
+
+    return project
 
 
 def delete_project(project: TravelProject):
@@ -88,23 +116,32 @@ def add_place_to_project(project_id: int, data: dict) -> ProjectPlace:
     )
 
 
-def fetch_place_by_external_id(external_id: int):
+def fetch_place_by_external_id(external_id: int) -> dict | None:
+    places = fetch_places_by_external_ids([external_id])
+    return places.get(external_id)
+
+
+def fetch_places_by_external_ids(external_ids: list[int]) -> dict[int, dict]:
+    if not external_ids:
+        return {}
+
     response = requests.get(
-        f"{ARTIC_BASE_URL}/places/{external_id}",
-        params={"fields": "id,title"},
+        f"{ARTIC_BASE_URL}/places",
+        params={
+            "ids": ",".join(str(external_id) for external_id in external_ids),
+            "fields": "id,title",
+        },
         timeout=10,
     )
 
-    if response.status_code == 404:
-        return None
-
     response.raise_for_status()
 
-    data = response.json().get("data")
-    if not data:
-        return None
+    places_data = response.json().get("data", [])
 
     return {
-        "external_id": data["id"],
-        "title": data.get("title") or "Untitled",
+        place["id"]: {
+            "external_id": place["id"],
+            "title": place.get("title") or "Untitled",
+        }
+        for place in places_data
     }
