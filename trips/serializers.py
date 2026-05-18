@@ -51,10 +51,6 @@ class TravelProjectDetailSerializer(serializers.ModelSerializer):
         )
 
 
-class ProjectPlaceCreateSerializer(serializers.Serializer):
-    external_id = serializers.IntegerField()
-
-
 class TravelProjectCreateSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=255)
     description = serializers.CharField(required=False, allow_blank=True)
@@ -69,3 +65,19 @@ class TravelProjectUpdateSerializer(serializers.ModelSerializer):
             "description",
             "start_date",
         )
+
+
+class ProjectPlaceCreateSerializer(serializers.Serializer):
+    external_id = serializers.IntegerField()
+
+
+class ProjectPlaceReadSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ProjectPlace
+        fields = ("external_id", "title", "notes", "is_visited", "created_at", "updated_at")
+
+
+class ProjectPlaceUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ProjectPlace
+        fields = ("notes", "is_visited")

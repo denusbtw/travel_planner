@@ -3,14 +3,15 @@ from rest_framework import generics, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
-from .models import TravelProject
+from .models import TravelProject, ProjectPlace
 from .serializers import (
     TravelProjectCreateSerializer,
     TravelProjectListSerializer,
     TravelProjectUpdateSerializer,
-    TravelProjectDetailSerializer
+    TravelProjectDetailSerializer,
+    ProjectPlaceReadSerializer, ProjectPlaceCreateSerializer, ProjectPlaceUpdateSerializer,
 )
-from .services import delete_project, create_project
+from .services import delete_project, create_project, update_project_place
 from .exceptions import ProjectCannotBeDeletedError
 
 
@@ -49,3 +50,26 @@ class TravelProjectDetailAPIView(generics.RetrieveUpdateDestroyAPIView):
             delete_project(instance)
         except ProjectCannotBeDeletedError as error:
             raise ValidationError({"detail": str(error)})
+
+
+class ProjectPlaceListCreateAPIView(generics.ListCreateAPIView):
+    def get_queryset(self):
+        return ProjectPlace.objects.filter(project_id=self.kwargs["project_id"])
+
+    def get_serializer_class(self):
+        if self.request.method == "POST":
+            return ProjectPlaceCreateSerializer
+        return ProjectPlaceReadSerializer
+
+
+class ProjectPlaceDetailAPIView(generics.RetrieveUpdateAPIView):
+    def get_queryset(self):
+        return ProjectPlace.objects.filter(project_id=self.kwargs["project_id"])
+
+    def get_serializer_class(self):
+        if self.request.method in ("PUT", "PATCH"):
+            return ProjectPlaceUpdateSerializer
+        return ProjectPlaceReadSerializer
+
+    def perform_update(self, serializer):
+        update_project_place(place=serializer.instance, data=serializer.validated_data)
