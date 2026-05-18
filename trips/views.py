@@ -79,17 +79,10 @@ class ProjectPlaceListCreateAPIView(generics.ListCreateAPIView):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        try:
-            place = add_place_to_project(
-                project_id=self.kwargs["project_id"],
-                data=serializer.validated_data,
-            )
-        except (
-                PlaceNotFoundInExternalAPIError,
-                ProjectPlacesLimitExceededError,
-                DuplicateProjectPlaceError,
-        ) as error:
-            raise ValidationError({"detail": str(error)})
+        place = add_place_to_project(
+            project_id=self.kwargs["project_id"],
+            data=serializer.validated_data,
+        )
 
         response_serializer = ProjectPlaceReadSerializer(place)
         return Response(response_serializer.data, status=status.HTTP_201_CREATED)
