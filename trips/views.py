@@ -2,6 +2,8 @@ from django.db.models import Count
 from rest_framework import generics, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
+from django_filters.rest_framework import DjangoFilterBackend
+from rest_framework import filters
 
 from .models import TravelProject, ProjectPlace
 from .serializers import (
@@ -26,6 +28,10 @@ class TravelProjectListCreateAPIView(generics.ListCreateAPIView):
         prefetch_related("places")
         .annotate(places_count=Count("places"))
     )
+    filterset_fields = ["is_completed", "start_date"]
+    search_fields = ["name", "description"]
+    ordering_fields = ["start_date", "created_at", "updated_at", "places_count"]
+    ordering = ["-created_at"]
 
     def get_serializer_class(self):
         if self.request.method == "POST":
@@ -58,6 +64,11 @@ class TravelProjectDetailAPIView(generics.RetrieveUpdateDestroyAPIView):
 
 
 class ProjectPlaceListCreateAPIView(generics.ListCreateAPIView):
+    filterset_fields = ["is_visited", "external_id"]
+    search_fields = ["title", "notes"]
+    ordering_fields = ["created_at", "updated_at", "title"]
+    ordering = ["created_at"]
+
     def get_queryset(self):
         return ProjectPlace.objects.filter(project_id=self.kwargs["project_id"])
 
