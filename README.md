@@ -109,3 +109,7 @@ Implemented bonus features:
 - Basic Authentication using Django REST Framework
 - Pagination and filtering for listing endpoints
 - Caching for Art Institute of Chicago API responses
+
+
+## Postman Collection Link
+[Open Postman Collection](https://.postman.co/workspace/My-Workspace~779f85cc-4bd3-40f5-8365-2c6fb519990c/collection/37122142-f5433833-25c9-48a0-917e-b7a8a81f9398?action=share&creator=37122142)
