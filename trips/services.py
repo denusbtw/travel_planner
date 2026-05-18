@@ -1,4 +1,6 @@
 import requests
+from django.conf import settings
+from django.core.cache import cache
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 
@@ -125,10 +127,25 @@ def fetch_places_by_external_ids(external_ids: list[int]) -> dict[int, dict]:
     if not external_ids:
         return {}
 
+    places_by_id = {}
+    missing_ids = []
+
+    for external_id in external_ids:
+        cache_key = f"artic_place:{external_id}"
+        cached_place = cache.get(cache_key)
+
+        if cached_place is not None:
+            places_by_id[external_id] = cached_place
+        else:
+            missing_ids.append(external_id)
+
+    if not missing_ids:
+        return places_by_id
+
     response = requests.get(
         f"{ARTIC_BASE_URL}/places",
         params={
-            "ids": ",".join(str(external_id) for external_id in external_ids),
+            "ids": ",".join(str(external_id) for external_id in missing_ids),
             "fields": "id,title",
         },
         timeout=10,
@@ -138,10 +155,18 @@ def fetch_places_by_external_ids(external_ids: list[int]) -> dict[int, dict]:
 
     places_data = response.json().get("data", [])
 
-    return {
-        place["id"]: {
-            "external_id": place["id"],
-            "title": place.get("title") or "Untitled",
+    for place_data in places_data:
+        place = {
+            "external_id": place_data["id"],
+            "title": place_data.get("title") or "Untitled",
         }
-        for place in places_data
-    }
+
+        places_by_id[place["external_id"]] = place
+
+        cache.set(
+            f"artic_place:{place['external_id']}",
+            place,
+            settings.CACHE_TIMEOUT_SECONDS,
+        )
+
+    return places_by_id
